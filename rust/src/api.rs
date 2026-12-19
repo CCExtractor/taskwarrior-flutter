@@ -1794,3 +1794,83 @@ mod clear_semantics_tests {
         fs::remove_dir_all(&tmp).ok();
     }
 }
+
+#[cfg(test)]
+mod query_task_tests {
+    use super::*;
+    use serde_json::Value;
+    use std::{env, fs, path::PathBuf};
+
+    fn seeded_fixture() -> (PathBuf, String, Vec<String>) {
+        let tmp = env::temp_dir().join(format!("taskdb_query_test_{}", Uuid::new_v4()));
+        let path = tmp.to_string_lossy().into_owned();
+        fs::create_dir_all(&tmp).expect("create temp taskdb dir");
+
+        let specs: &[(&str, &str, &str, &str)] = &[
+            ("pending work urgent", "pending", "work", "urgent backend"),
+            ("completed work", "completed", "work", "backend"),
+            ("pending personal", "pending", "personal", "errands"),
+            ("deleted no project", "deleted", "", "urgent"),
+        ];
+
+        let mut uuids = Vec::with_capacity(specs.len());
+        for &(desc, status, project, tags) in specs {
+            let uuid = Uuid::new_v4().to_string();
+            let mut map = HashMap::from([
+                ("uuid".to_string(), uuid.clone()),
+                ("description".to_string(), desc.to_string()),
+                ("status".to_string(), status.to_string()),
+                ("tags".to_string(), tags.to_string()),
+            ]);
+            if !project.is_empty() {
+                map.insert("project".to_string(), project.to_string());
+            }
+            add_task(path.clone(), map).expect("add_task");
+            uuids.push(uuid);
+        }
+
+        (tmp, path, uuids)
+    }
+
+    fn query_uuids(path: &str, query: &str) -> Vec<String> {
+        let json = query_task(path.to_string(), query.to_string()).expect("query_task");
+        let tasks: Vec<Value> = serde_json::from_str(&json).expect("parse json");
+        tasks
+            .into_iter()
+            .map(|t| t["uuid"].as_str().expect("uuid").to_string())
+            .collect()
+    }
+
+    #[test]
+    fn filter_by_uuid_returns_matching_task() {
+        let (tmp, path, uuids) = seeded_fixture();
+        let got = query_uuids(&path, &format!("uuid:{}", uuids[1]));
+        assert_eq!(got, vec![uuids[1].clone()]);
+        fs::remove_dir_all(&tmp).ok();
+    }
+
+    #[test]
+    fn filter_by_status_returns_matching_tasks() {
+        let (tmp, path, uuids) = seeded_fixture();
+        let mut got = query_uuids(&path, "status:pending");
+        got.sort();
+        let mut expected = vec![uuids[0].clone(), uuids[2].clone()];
+        expected.sort();
+        assert_eq!(got, expected);
+        fs::remove_dir_all(&tmp).ok();
+    }
+
+    #[test]
+    fn filter_by_project_returns_matching_tasks() {
+        let (tmp, path, uuids) = seeded_fixture();
+        let mut got = query_uuids(&path, "project:work");
+        got.sort();
+        let mut expected = vec![uuids[0].clone(), uuids[1].clone()];
+        expected.sort();
+        assert_eq!(got, expected);
+
+        // Empty project: matches tasks with no project set.
+        assert_eq!(query_uuids(&path, "project:"), vec![uuids[3].clone()]);
+        fs::remove_dir_all(&tmp).ok();
+    }
+}
