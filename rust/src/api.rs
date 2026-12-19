@@ -33,8 +33,7 @@ fn get_all_tasks_json_impl(taskdb_dir_path: &str) -> Result<String, TcHelperErro
     Ok(serde_json::to_string(&json_tasks)?)
 }
 
-// Retained until flutter_rust_bridge_codegen regenerates frb_generated.rs.
-#[allow(dead_code)]
+#[frb(ignore)]
 #[derive(Debug, Default)]
 struct TaskQuery {
     uuid: Option<Uuid>,
@@ -90,7 +89,14 @@ impl TaskQuery {
                 let tag = Tag::from_str(tag_str).map_err(|e| {
                     TcHelperError::InvalidInput(format!("invalid tag '{tag_str}': {e}"))
                 })?;
-                parsed.include_tags.push(tag);
+                if parsed.exclude_tags.contains(&tag) {
+                    return Err(TcHelperError::InvalidInput(format!(
+                        "conflicting tag filter: '+{tag_str}' and '-{tag_str}'"
+                    )));
+                }
+                if !parsed.include_tags.contains(&tag) {
+                    parsed.include_tags.push(tag);
+                }
             } else if let Some(tag_str) = token.strip_prefix('-') {
                 if tag_str.is_empty() {
                     return Err(TcHelperError::InvalidInput(
@@ -100,7 +106,14 @@ impl TaskQuery {
                 let tag = Tag::from_str(tag_str).map_err(|e| {
                     TcHelperError::InvalidInput(format!("invalid tag '{tag_str}': {e}"))
                 })?;
-                parsed.exclude_tags.push(tag);
+                if parsed.include_tags.contains(&tag) {
+                    return Err(TcHelperError::InvalidInput(format!(
+                        "conflicting tag filter: '+{tag_str}' and '-{tag_str}'"
+                    )));
+                }
+                if !parsed.exclude_tags.contains(&tag) {
+                    parsed.exclude_tags.push(tag);
+                }
             } else {
                 return Err(TcHelperError::InvalidInput(format!(
                     "unrecognized query token '{token}'"
@@ -148,13 +161,11 @@ impl TaskQuery {
 /// * `+<tag>` / `-<tag>` — required / excluded TaskChampion tags
 ///
 /// An empty query returns all tasks, matching [`get_all_tasks_json`].
-#[allow(dead_code)]
 #[frb]
 pub fn query_task(taskdb_dir_path: String, query: String) -> Result<String, String> {
     query_task_impl(&taskdb_dir_path, &query).map_err(|e| e.to_string())
 }
 
-#[allow(dead_code)]
 fn query_task_impl(taskdb_dir_path: &str, query: &str) -> Result<String, TcHelperError> {
     let filter = TaskQuery::parse(query)?;
     let mut replica = open_replica(taskdb_dir_path)?;
@@ -1990,11 +2001,23 @@ mod query_task_tests {
             vec![uuids[0].clone()]
         );
 
-        // Contradictory or non-matching filters return an empty JSON array.
+        // Non-matching filters return an empty JSON array.
         assert!(query_uuids(&path, "status:pending project:work +errands").is_empty());
         assert!(query_uuids(&path, "project:nonexistent").is_empty());
-        assert!(query_uuids(&path, "+urgent -urgent").is_empty());
         assert!(query_uuids(&path, &format!("uuid:{}", Uuid::new_v4())).is_empty());
+
+        // Duplicate same-sign tags remain valid.
+        let mut dup_inc = query_uuids(&path, "+urgent +urgent");
+        dup_inc.sort();
+        let mut expected_inc = vec![uuids[0].clone(), uuids[3].clone()];
+        expected_inc.sort();
+        assert_eq!(dup_inc, expected_inc);
+
+        let mut dup_exc = query_uuids(&path, "-urgent -urgent");
+        dup_exc.sort();
+        let mut expected_exc = vec![uuids[1].clone(), uuids[2].clone()];
+        expected_exc.sort();
+        assert_eq!(dup_exc, expected_exc);
 
         fs::remove_dir_all(&tmp).ok();
     }
@@ -2023,6 +2046,8 @@ mod query_task_tests {
         // Conflicting repeated filters are also rejected.
         assert!(query_task(path.clone(), "status:pending status:completed".to_string()).is_err());
         assert!(query_task(path.clone(), "project:work project:personal".to_string()).is_err());
+        assert!(query_task(path.clone(), "+urgent -urgent".to_string()).is_err());
+        assert!(query_task(path.clone(), "-urgent +urgent".to_string()).is_err());
 
         fs::remove_dir_all(&tmp).ok();
     }
