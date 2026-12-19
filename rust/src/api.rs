@@ -1925,4 +1925,32 @@ mod query_task_tests {
 
         fs::remove_dir_all(&tmp).ok();
     }
+
+    #[test]
+    fn invalid_inputs_return_clear_errors() {
+        let (tmp, path, _) = seeded_fixture();
+
+        for bad in [
+            "uuid:not-a-uuid",
+            "uuid:",
+            "status:archived",
+            "status:",
+            "+",
+            "-",
+            "+bad tag",
+            "+invalid/tag",
+            "unknown:value",
+            "bareword",
+        ] {
+            let err = query_task(path.clone(), bad.to_string())
+                .expect_err(&format!("expected '{bad}' to fail"));
+            assert!(!err.is_empty(), "error for '{bad}' should not be empty");
+        }
+
+        // Conflicting repeated filters are also rejected.
+        assert!(query_task(path.clone(), "status:pending status:completed".to_string()).is_err());
+        assert!(query_task(path.clone(), "project:work project:personal".to_string()).is_err());
+
+        fs::remove_dir_all(&tmp).ok();
+    }
 }
