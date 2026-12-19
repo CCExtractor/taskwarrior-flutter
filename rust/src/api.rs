@@ -33,6 +33,8 @@ fn get_all_tasks_json_impl(taskdb_dir_path: &str) -> Result<String, TcHelperErro
     Ok(serde_json::to_string(&json_tasks)?)
 }
 
+// Retained until flutter_rust_bridge_codegen regenerates frb_generated.rs.
+#[allow(dead_code)]
 #[derive(Debug, Default)]
 struct TaskQuery {
     uuid: Option<Uuid>,
@@ -130,6 +132,29 @@ impl TaskQuery {
         }
         true
     }
+}
+
+/// Return tasks matching `query` in the replica as a JSON array string.
+#[allow(dead_code)]
+#[frb]
+pub fn query_task(taskdb_dir_path: String, query: String) -> Result<String, String> {
+    query_task_impl(&taskdb_dir_path, &query).map_err(|e| e.to_string())
+}
+
+#[allow(dead_code)]
+fn query_task_impl(taskdb_dir_path: &str, query: &str) -> Result<String, TcHelperError> {
+    let filter = TaskQuery::parse(query)?;
+    let mut replica = open_replica(taskdb_dir_path)?;
+    let tasks = replica
+        .all_tasks()
+        .map_err(|e| TcHelperError::Champion(e.to_string()))?;
+
+    let json_tasks: Vec<serde_json::Value> = tasks
+        .values()
+        .filter(|task| filter.matches(task))
+        .map(task_to_json)
+        .collect();
+    Ok(serde_json::to_string(&json_tasks)?)
 }
 
 /// Delete the task with the given UUID. A no-op if the task does not exist.
