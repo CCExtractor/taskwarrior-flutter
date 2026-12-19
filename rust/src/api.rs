@@ -1899,4 +1899,30 @@ mod query_task_tests {
         assert_eq!(query_uuids(&path, "+backend -urgent"), vec![uuids[1].clone()]);
         fs::remove_dir_all(&tmp).ok();
     }
+
+    #[test]
+    fn combined_filters_and_empty_results() {
+        let (tmp, path, uuids) = seeded_fixture();
+
+        // Empty/whitespace query returns every task.
+        let mut all = query_uuids(&path, "   ");
+        all.sort();
+        let mut expected = uuids.clone();
+        expected.sort();
+        assert_eq!(all, expected);
+
+        // Multi-filter combination narrows to a single task.
+        assert_eq!(
+            query_uuids(&path, "status:pending project:work +urgent -errands"),
+            vec![uuids[0].clone()]
+        );
+
+        // Contradictory or non-matching filters return an empty JSON array.
+        assert!(query_uuids(&path, "status:pending project:work +errands").is_empty());
+        assert!(query_uuids(&path, "project:nonexistent").is_empty());
+        assert!(query_uuids(&path, "+urgent -urgent").is_empty());
+        assert!(query_uuids(&path, &format!("uuid:{}", Uuid::new_v4())).is_empty());
+
+        fs::remove_dir_all(&tmp).ok();
+    }
 }
