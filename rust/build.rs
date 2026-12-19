@@ -45,7 +45,9 @@ fn main() {
             ])
             .status();
         match status {
-            Ok(s) if s.success() => println!("cargo:warning=flutter_rust_bridge bindings regenerated"),
+            Ok(s) if s.success() => {
+                println!("cargo:warning=flutter_rust_bridge bindings regenerated")
+            }
             Ok(s) => println!("cargo:warning=flutter_rust_bridge_codegen exited with {s}"),
             Err(e) => println!("cargo:warning=could not run flutter_rust_bridge_codegen: {e}"),
         }
