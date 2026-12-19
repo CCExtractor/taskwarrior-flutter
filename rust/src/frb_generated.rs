@@ -37,7 +37,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.11.1";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1358106344;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1646024058;
 
 // Section: executor
 
@@ -219,6 +219,40 @@ fn wire__crate__api__get_all_tasks_json_impl(
             move |context| {
                 transform_result_sse::<_, String>((move || {
                     let output_ok = crate::api::get_all_tasks_json(api_taskdb_dir_path)?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__query_task_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "query_task",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_taskdb_dir_path = <String>::sse_decode(&mut deserializer);
+            let api_query = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::query_task(api_taskdb_dir_path, api_query)?;
                     Ok(output_ok)
                 })())
             }
@@ -477,10 +511,11 @@ fn pde_ffi_dispatcher_primary_impl(
         3 => wire__crate__api__add_task_impl(port, ptr, rust_vec_len, data_len),
         4 => wire__crate__api__delete_task_impl(port, ptr, rust_vec_len, data_len),
         5 => wire__crate__api__get_all_tasks_json_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__remove_annotation_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__remove_dependency_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__sync_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__update_task_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__query_task_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__remove_annotation_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__remove_dependency_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__sync_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__update_task_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
