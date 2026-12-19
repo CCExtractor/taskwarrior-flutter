@@ -6,11 +6,29 @@
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `add_annotation_impl`, `add_dependency_impl`, `add_task_impl`, `delete_task_impl`, `dependency_path_exists`, `get_all_tasks_json_impl`, `parse_datetime`, `remove_annotation_impl`, `remove_dependency_impl`, `sync_impl`, `update_task_impl`
+// These functions are ignored because they are not marked as `pub`: `add_annotation_impl`, `add_dependency_impl`, `add_task_impl`, `delete_task_impl`, `dependency_path_exists`, `get_all_tasks_json_impl`, `matches`, `parse_datetime`, `parse_status`, `parse`, `query_task_impl`, `remove_annotation_impl`, `remove_dependency_impl`, `sync_impl`, `update_task_impl`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `TaskQuery`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`
+// These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 /// Return every task in the replica as a JSON array string.
 Future<String> getAllTasksJson({required String taskdbDirPath}) =>
     RustLib.instance.api.crateApiGetAllTasksJson(taskdbDirPath: taskdbDirPath);
+
+/// Return tasks matching `query` in the replica as a JSON array string.
+///
+/// `query` is a whitespace-separated list of filter tokens combined with AND
+/// semantics:
+/// * `uuid:<uuid>` — exact task UUID match
+/// * `status:<status>` — `pending`, `completed`, `deleted`, or `recurring`
+/// * `project:<name>` — exact project match (`project:` matches tasks without a project)
+/// * `+<tag>` / `-<tag>` — required / excluded TaskChampion tags
+///
+/// An empty query returns all tasks, matching [`get_all_tasks_json`].
+Future<String> queryTask(
+        {required String taskdbDirPath, required String query}) =>
+    RustLib.instance.api
+        .crateApiQueryTask(taskdbDirPath: taskdbDirPath, query: query);
 
 /// Delete the task with the given UUID. A no-op if the task does not exist.
 ///
