@@ -2,7 +2,7 @@ use flutter_rust_bridge::frb;
 use std::{collections::HashMap, str::FromStr};
 use taskchampion::{
     chrono::{DateTime, Utc},
-    utc_timestamp, Annotation, Operations, ServerConfig, Tag,
+    utc_timestamp, Annotation, Operations, ServerConfig, Tag, Task,
 };
 use uuid::Uuid;
 
@@ -31,6 +31,15 @@ fn get_all_tasks_json_impl(taskdb_dir_path: &str) -> Result<String, TcHelperErro
 
     let json_tasks: Vec<serde_json::Value> = tasks.values().map(task_to_json).collect();
     Ok(serde_json::to_string(&json_tasks)?)
+}
+
+#[derive(Debug, Default)]
+struct TaskQuery {
+    uuid: Option<Uuid>,
+    status: Option<taskchampion::Status>,
+    project: Option<String>,
+    include_tags: Vec<Tag>,
+    exclude_tags: Vec<Tag>,
 }
 
 /// Delete the task with the given UUID. A no-op if the task does not exist.
