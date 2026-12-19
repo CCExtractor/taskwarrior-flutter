@@ -42,6 +42,70 @@ struct TaskQuery {
     exclude_tags: Vec<Tag>,
 }
 
+impl TaskQuery {
+    fn parse(query: &str) -> Result<Self, TcHelperError> {
+        let mut parsed = Self::default();
+
+        for token in query.split_whitespace() {
+            if let Some(uuid_str) = token.strip_prefix("uuid:") {
+                let uuid = Uuid::parse_str(uuid_str)
+                    .map_err(|_| TcHelperError::InvalidUuid(uuid_str.to_string()))?;
+                if parsed.uuid.is_some_and(|existing| existing != uuid) {
+                    return Err(TcHelperError::InvalidInput(
+                        "conflicting uuid filters".to_string(),
+                    ));
+                }
+                parsed.uuid = Some(uuid);
+            } else if let Some(status_str) = token.strip_prefix("status:") {
+                let status = parse_status(status_str)?;
+                if parsed.status.as_ref().is_some_and(|existing| existing != &status) {
+                    return Err(TcHelperError::InvalidInput(
+                        "conflicting status filters".to_string(),
+                    ));
+                }
+                parsed.status = Some(status);
+            } else if let Some(project_str) = token.strip_prefix("project:") {
+                if parsed
+                    .project
+                    .as_ref()
+                    .is_some_and(|existing| existing != project_str)
+                {
+                    return Err(TcHelperError::InvalidInput(
+                        "conflicting project filters".to_string(),
+                    ));
+                }
+                parsed.project = Some(project_str.to_string());
+            } else if let Some(tag_str) = token.strip_prefix('+') {
+                if tag_str.is_empty() {
+                    return Err(TcHelperError::InvalidInput(
+                        "empty include tag '+'".to_string(),
+                    ));
+                }
+                let tag = Tag::from_str(tag_str).map_err(|e| {
+                    TcHelperError::InvalidInput(format!("invalid tag '{tag_str}': {e}"))
+                })?;
+                parsed.include_tags.push(tag);
+            } else if let Some(tag_str) = token.strip_prefix('-') {
+                if tag_str.is_empty() {
+                    return Err(TcHelperError::InvalidInput(
+                        "empty exclude tag '-'".to_string(),
+                    ));
+                }
+                let tag = Tag::from_str(tag_str).map_err(|e| {
+                    TcHelperError::InvalidInput(format!("invalid tag '{tag_str}': {e}"))
+                })?;
+                parsed.exclude_tags.push(tag);
+            } else {
+                return Err(TcHelperError::InvalidInput(format!(
+                    "unrecognized query token '{token}'"
+                )));
+            }
+        }
+
+        Ok(parsed)
+    }
+}
+
 /// Delete the task with the given UUID. A no-op if the task does not exist.
 ///
 /// This is a *soft* delete, matching what `task delete` does in the Taskwarrior
