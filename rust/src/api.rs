@@ -1873,4 +1873,30 @@ mod query_task_tests {
         assert_eq!(query_uuids(&path, "project:"), vec![uuids[3].clone()]);
         fs::remove_dir_all(&tmp).ok();
     }
+
+    #[test]
+    fn filter_by_included_tags() {
+        let (tmp, path, uuids) = seeded_fixture();
+        let mut got = query_uuids(&path, "+urgent");
+        got.sort();
+        let mut expected = vec![uuids[0].clone(), uuids[3].clone()];
+        expected.sort();
+        assert_eq!(got, expected);
+
+        assert_eq!(query_uuids(&path, "+urgent +backend"), vec![uuids[0].clone()]);
+        fs::remove_dir_all(&tmp).ok();
+    }
+
+    #[test]
+    fn filter_by_excluded_tags() {
+        let (tmp, path, uuids) = seeded_fixture();
+        let mut got = query_uuids(&path, "-urgent");
+        got.sort();
+        let mut expected = vec![uuids[1].clone(), uuids[2].clone()];
+        expected.sort();
+        assert_eq!(got, expected);
+
+        assert_eq!(query_uuids(&path, "+backend -urgent"), vec![uuids[1].clone()]);
+        fs::remove_dir_all(&tmp).ok();
+    }
 }
