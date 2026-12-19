@@ -60,7 +60,11 @@ impl TaskQuery {
                 parsed.uuid = Some(uuid);
             } else if let Some(status_str) = token.strip_prefix("status:") {
                 let status = parse_status(status_str)?;
-                if parsed.status.as_ref().is_some_and(|existing| existing != &status) {
+                if parsed
+                    .status
+                    .as_ref()
+                    .is_some_and(|existing| existing != &status)
+                {
                     return Err(TcHelperError::InvalidInput(
                         "conflicting status filters".to_string(),
                     ));
@@ -135,6 +139,15 @@ impl TaskQuery {
 }
 
 /// Return tasks matching `query` in the replica as a JSON array string.
+///
+/// `query` is a whitespace-separated list of filter tokens combined with AND
+/// semantics:
+/// * `uuid:<uuid>` — exact task UUID match
+/// * `status:<status>` — `pending`, `completed`, `deleted`, or `recurring`
+/// * `project:<name>` — exact project match (`project:` matches tasks without a project)
+/// * `+<tag>` / `-<tag>` — required / excluded TaskChampion tags
+///
+/// An empty query returns all tasks, matching [`get_all_tasks_json`].
 #[allow(dead_code)]
 #[frb]
 pub fn query_task(taskdb_dir_path: String, query: String) -> Result<String, String> {
@@ -173,7 +186,8 @@ pub fn delete_task(uuid_st: String, taskdb_dir_path: String) -> Result<(), Strin
 fn delete_task_impl(uuid_st: &str, taskdb_dir_path: &str) -> Result<(), TcHelperError> {
     let mut replica = open_replica(taskdb_dir_path)?;
     let mut ops = Operations::new();
-    let uuid = Uuid::parse_str(uuid_st).map_err(|_| TcHelperError::InvalidUuid(uuid_st.to_string()))?;
+    let uuid =
+        Uuid::parse_str(uuid_st).map_err(|_| TcHelperError::InvalidUuid(uuid_st.to_string()))?;
 
     if let Some(mut t) = replica
         .get_task(uuid)
@@ -206,7 +220,8 @@ fn update_task_impl(
 ) -> Result<(), TcHelperError> {
     let mut replica = open_replica(taskdb_dir_path)?;
     let mut ops = Operations::new();
-    let uuid = Uuid::parse_str(uuid_st).map_err(|_| TcHelperError::InvalidUuid(uuid_st.to_string()))?;
+    let uuid =
+        Uuid::parse_str(uuid_st).map_err(|_| TcHelperError::InvalidUuid(uuid_st.to_string()))?;
 
     if let Some(mut t) = replica
         .get_task(uuid)
@@ -369,7 +384,8 @@ fn add_task_impl(taskdb_dir_path: &str, map: HashMap<String, String>) -> Result<
     let uuid_str = map
         .get("uuid")
         .ok_or_else(|| TcHelperError::InvalidUuid("<missing>".to_string()))?;
-    let uuid = Uuid::parse_str(uuid_str).map_err(|_| TcHelperError::InvalidUuid(uuid_str.clone()))?;
+    let uuid =
+        Uuid::parse_str(uuid_str).map_err(|_| TcHelperError::InvalidUuid(uuid_str.clone()))?;
 
     // Same invariant update_task enforces: Taskwarrior deletes a recurring task
     // that has no due date the next time it runs. On a new task the map is the
@@ -422,8 +438,7 @@ fn add_task_impl(taskdb_dir_path: &str, map: HashMap<String, String>) -> Result<
                 // Nothing to clear on a brand-new task; empty means "not set".
                 let trimmed = value.trim();
                 if !trimmed.is_empty() {
-                    let _ =
-                        t.set_user_defined_attribute("project", trimmed.to_string(), &mut ops);
+                    let _ = t.set_user_defined_attribute("project", trimmed.to_string(), &mut ops);
                 }
             }
             // Both of these used to fall into the catch-all below. Replica.attrs
@@ -481,8 +496,8 @@ fn sync_impl(
     encryption_secret: String,
 ) -> Result<(), TcHelperError> {
     let mut replica = open_replica(taskdb_dir_path)?;
-    let client_uuid =
-        Uuid::parse_str(client_id).map_err(|_| TcHelperError::InvalidUuid(client_id.to_string()))?;
+    let client_uuid = Uuid::parse_str(client_id)
+        .map_err(|_| TcHelperError::InvalidUuid(client_id.to_string()))?;
 
     let config = ServerConfig::Remote {
         url: url.into(),
@@ -548,8 +563,10 @@ fn add_annotation_impl(
     // integer in the property key, so any sub-second precision is discarded on
     // read anyway. Comparing at the same resolution is what makes the
     // collision check meaningful.
-    let taken: std::collections::HashSet<i64> =
-        task.get_annotations().map(|a| a.entry.timestamp()).collect();
+    let taken: std::collections::HashSet<i64> = task
+        .get_annotations()
+        .map(|a| a.entry.timestamp())
+        .collect();
 
     let mut secs = Utc::now().timestamp();
     // Bounded so a pathological replica can never spin here. A day of
@@ -776,8 +793,8 @@ fn remove_dependency_impl(
 
 #[test]
 fn test_add_task_with_tags() {
-    use std::{collections::HashMap, env, fs};
     use serde_json::Value;
+    use std::{collections::HashMap, env, fs};
 
     // create unique temporary directory for taskdb
     let tmp = env::temp_dir().join(format!("taskdb_test_{}", Uuid::new_v4()));
@@ -807,10 +824,19 @@ fn test_add_task_with_tags() {
     assert!(tags.contains("tag2"), "tag2 missing in tags: {}", tags);
 
     // newly surfaced attributes should be present with sensible defaults
-    assert!(task.get("annotations").map(|v| v.is_array()).unwrap_or(false));
+    assert!(task
+        .get("annotations")
+        .map(|v| v.is_array())
+        .unwrap_or(false));
     assert!(task.get("depends").map(|v| v.is_array()).unwrap_or(false));
-    assert_eq!(task.get("is_blocked").and_then(|v| v.as_bool()), Some(false));
-    assert_eq!(task.get("is_blocking").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(
+        task.get("is_blocked").and_then(|v| v.as_bool()),
+        Some(false)
+    );
+    assert_eq!(
+        task.get("is_blocking").and_then(|v| v.as_bool()),
+        Some(false)
+    );
 
     // cleanup
     fs::remove_dir_all(&tmp).ok();
@@ -821,9 +847,12 @@ fn test_dependencies_and_annotations_surface() {
     // Exercises the POPULATED cases of the enriched serializer: a real
     // dependency (A depends on B) must surface as depends[]/is_blocked/is_blocking,
     // and an annotation must surface as {entry (RFC3339), description}.
-    use std::{env, fs};
     use serde_json::Value;
-    use taskchampion::{chrono::{DateTime, Utc}, Annotation, Operations, Status};
+    use std::{env, fs};
+    use taskchampion::{
+        chrono::{DateTime, Utc},
+        Annotation, Operations, Status,
+    };
 
     let tmp = env::temp_dir().join(format!("taskdb_deptest_{}", Uuid::new_v4()));
     let taskdb_path = tmp.to_string_lossy().into_owned();
@@ -843,11 +872,16 @@ fn test_dependencies_and_annotations_surface() {
         let mut a = replica.create_task(uuid_a, &mut ops).expect("create A");
         let _ = a.set_status(Status::Pending, &mut ops);
         let _ = a.set_description("dependent".to_string(), &mut ops);
-        a.add_dependency(uuid_b, &mut ops).expect("add dependency A->B");
+        a.add_dependency(uuid_b, &mut ops)
+            .expect("add dependency A->B");
         a.add_annotation(
-            Annotation { entry: Utc::now(), description: "note-one".to_string() },
+            Annotation {
+                entry: Utc::now(),
+                description: "note-one".to_string(),
+            },
             &mut ops,
-        ).expect("add annotation");
+        )
+        .expect("add annotation");
 
         replica.commit_operations(ops).expect("commit");
     }
@@ -866,22 +900,42 @@ fn test_dependencies_and_annotations_surface() {
     let b = find(&uuid_b);
 
     // A depends on B → depends[] carries B, and A is blocked (unresolved dep).
-    let deps: Vec<String> = a["depends"].as_array().unwrap()
-        .iter().map(|v| v.as_str().unwrap().to_string()).collect();
-    assert!(deps.contains(&uuid_b.to_string()), "A.depends must contain B: {:?}", deps);
+    let deps: Vec<String> = a["depends"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect();
+    assert!(
+        deps.contains(&uuid_b.to_string()),
+        "A.depends must contain B: {:?}",
+        deps
+    );
     assert_eq!(a["is_blocked"].as_bool(), Some(true), "A must be blocked");
-    assert_eq!(a["is_blocking"].as_bool(), Some(false), "A must not be blocking");
+    assert_eq!(
+        a["is_blocking"].as_bool(),
+        Some(false),
+        "A must not be blocking"
+    );
 
     // A's annotation surfaces with description + RFC3339 entry.
     let anns = a["annotations"].as_array().unwrap();
     assert_eq!(anns.len(), 1, "A must have one annotation");
     assert_eq!(anns[0]["description"].as_str(), Some("note-one"));
     let entry = anns[0]["entry"].as_str().unwrap();
-    assert!(DateTime::parse_from_rfc3339(entry).is_ok(), "entry must be RFC3339: {}", entry);
+    assert!(
+        DateTime::parse_from_rfc3339(entry).is_ok(),
+        "entry must be RFC3339: {}",
+        entry
+    );
 
     // B is depended-upon → B is blocking, not blocked.
     assert_eq!(b["is_blocking"].as_bool(), Some(true), "B must be blocking");
-    assert_eq!(b["is_blocked"].as_bool(), Some(false), "B must not be blocked");
+    assert_eq!(
+        b["is_blocked"].as_bool(),
+        Some(false),
+        "B must not be blocked"
+    );
 
     fs::remove_dir_all(&tmp).ok();
 }
@@ -892,8 +946,8 @@ fn test_delete_task_is_a_soft_delete() {
     // survives with status=deleted so it still syncs and can be restored.
     // This previously used TaskData::delete(), which purged the task outright
     // (the `task purge` equivalent) and left nothing to recover or display.
-    use std::{collections::HashMap, env, fs};
     use serde_json::Value;
+    use std::{collections::HashMap, env, fs};
 
     let tmp = env::temp_dir().join(format!("taskdb_deltest_{}", Uuid::new_v4()));
     let taskdb_path = tmp.to_string_lossy().into_owned();
@@ -931,8 +985,8 @@ fn test_update_preserves_status_when_not_supplied() {
     // applying the caller's map, so editing (say) a description on a deleted
     // or completed task silently resurrected it as pending — which would also
     // quietly undo a soft delete.
-    use std::{collections::HashMap, env, fs};
     use serde_json::Value;
+    use std::{collections::HashMap, env, fs};
 
     let tmp = env::temp_dir().join(format!("taskdb_statustest_{}", Uuid::new_v4()));
     let taskdb_path = tmp.to_string_lossy().into_owned();
@@ -1017,8 +1071,12 @@ mod annotation_tests {
     fn add_then_read_back() {
         let (tmp, path, uuid) = task_fixture();
 
-        let entry = add_annotation(uuid.clone(), "  bought the paint  ".to_string(), path.clone())
-            .expect("add_annotation");
+        let entry = add_annotation(
+            uuid.clone(),
+            "  bought the paint  ".to_string(),
+            path.clone(),
+        )
+        .expect("add_annotation");
 
         let anns = annotations_of(&path, &uuid);
         assert_eq!(anns.len(), 1);
@@ -1206,8 +1264,8 @@ mod dependency_tests {
         let (a, b) = (u[0].clone(), u[1].clone());
 
         add_dependency(a.clone(), b.clone(), path.clone()).expect("A -> B");
-        let err = add_dependency(b.clone(), a.clone(), path.clone())
-            .expect_err("B -> A must be refused");
+        let err =
+            add_dependency(b.clone(), a.clone(), path.clone()).expect_err("B -> A must be refused");
         assert!(err.contains("circular"), "unhelpful: {err}");
 
         // and the refusal must not have written anything
@@ -1225,8 +1283,8 @@ mod dependency_tests {
 
         add_dependency(a.clone(), b.clone(), path.clone()).expect("A -> B");
         add_dependency(b.clone(), c.clone(), path.clone()).expect("B -> C");
-        let err = add_dependency(c.clone(), a.clone(), path.clone())
-            .expect_err("C -> A must be refused");
+        let err =
+            add_dependency(c.clone(), a.clone(), path.clone()).expect_err("C -> A must be refused");
         assert!(err.contains("circular"), "unhelpful: {err}");
 
         fs::remove_dir_all(&tmp).ok();
@@ -1268,7 +1326,8 @@ mod dependency_tests {
 
         add_dependency(a.clone(), b.clone(), path.clone()).expect("add");
         remove_dependency(a.clone(), b.clone(), path.clone()).expect("remove");
-        remove_dependency(a.clone(), b.clone(), path.clone()).expect("second remove must not error");
+        remove_dependency(a.clone(), b.clone(), path.clone())
+            .expect("second remove must not error");
 
         let ja = task_json(&path, &a);
         assert!(ja["depends"].as_array().unwrap().is_empty());
@@ -1338,8 +1397,7 @@ mod recurrence_tests {
         // task: the Taskwarrior CLI deletes a recurring task with no due date.
         let (tmp, path, uuid) = fixture(None);
 
-        let err = update(&path, &uuid, &[("recur", "weekly")])
-            .expect_err("must be refused");
+        let err = update(&path, &uuid, &[("recur", "weekly")]).expect_err("must be refused");
         assert!(err.contains("needs a due date"), "unhelpful: {err}");
         assert_eq!(field(&path, &uuid, "recur"), None, "nothing may be written");
 
@@ -1394,7 +1452,10 @@ mod recurrence_tests {
         // A task with no due date and no recurrence must still be editable.
         let (tmp, path, uuid) = fixture(None);
         update(&path, &uuid, &[("description", "renamed")]).expect("plain edit");
-        assert_eq!(field(&path, &uuid, "description").as_deref(), Some("renamed"));
+        assert_eq!(
+            field(&path, &uuid, "description").as_deref(),
+            Some("renamed")
+        );
         fs::remove_dir_all(&tmp).ok();
     }
 }
@@ -1583,7 +1644,10 @@ mod add_task_attribute_tests {
         let (uuid, res) = add(&path, &[("status", "archived")]);
 
         let err = res.expect_err("must be refused");
-        assert!(err.contains("unknown status 'archived'"), "unhelpful: {err}");
+        assert!(
+            err.contains("unknown status 'archived'"),
+            "unhelpful: {err}"
+        );
         assert!(!exists(&path, &uuid), "nothing should have been created");
         fs::remove_dir_all(&tmp).ok();
     }
@@ -1596,7 +1660,10 @@ mod add_task_attribute_tests {
         let (uuid, res) = add(&path, &[("energy", "high")]);
 
         let err = res.expect_err("must be refused");
-        assert!(err.contains("unknown attribute 'energy'"), "unhelpful: {err}");
+        assert!(
+            err.contains("unknown attribute 'energy'"),
+            "unhelpful: {err}"
+        );
         assert!(!exists(&path, &uuid), "nothing should have been created");
         fs::remove_dir_all(&tmp).ok();
     }
@@ -1622,7 +1689,10 @@ mod add_task_attribute_tests {
         );
         res.expect("every declared attribute must be accepted");
 
-        assert_eq!(field(&path, &uuid, "description").as_deref(), Some("full sweep"));
+        assert_eq!(
+            field(&path, &uuid, "description").as_deref(),
+            Some("full sweep")
+        );
         assert_eq!(field(&path, &uuid, "project").as_deref(), Some("home"));
         assert_eq!(field(&path, &uuid, "recur").as_deref(), Some("monthly"));
         fs::remove_dir_all(&tmp).ok();
@@ -1743,10 +1813,7 @@ mod clear_semantics_tests {
     #[test]
     fn empty_project_on_update_removes_the_property() {
         let (tmp, path, uuid) = fixture(&[("project", "work")]);
-        assert_eq!(
-            task_json(&path, &uuid)["project"].as_str(),
-            Some("work")
-        );
+        assert_eq!(task_json(&path, &uuid)["project"].as_str(), Some("work"));
 
         update(&path, &uuid, &[("project", "")]);
 
@@ -1883,7 +1950,10 @@ mod query_task_tests {
         expected.sort();
         assert_eq!(got, expected);
 
-        assert_eq!(query_uuids(&path, "+urgent +backend"), vec![uuids[0].clone()]);
+        assert_eq!(
+            query_uuids(&path, "+urgent +backend"),
+            vec![uuids[0].clone()]
+        );
         fs::remove_dir_all(&tmp).ok();
     }
 
@@ -1896,7 +1966,10 @@ mod query_task_tests {
         expected.sort();
         assert_eq!(got, expected);
 
-        assert_eq!(query_uuids(&path, "+backend -urgent"), vec![uuids[1].clone()]);
+        assert_eq!(
+            query_uuids(&path, "+backend -urgent"),
+            vec![uuids[1].clone()]
+        );
         fs::remove_dir_all(&tmp).ok();
     }
 
