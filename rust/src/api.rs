@@ -104,6 +104,32 @@ impl TaskQuery {
 
         Ok(parsed)
     }
+
+    fn matches(&self, task: &Task) -> bool {
+        if let Some(uuid) = self.uuid {
+            if task.get_uuid() != uuid {
+                return false;
+            }
+        }
+        if let Some(ref status) = self.status {
+            if &task.get_status() != status {
+                return false;
+            }
+        }
+        if let Some(ref project) = self.project {
+            let task_project = task.get_value("project").unwrap_or("");
+            if task_project != project {
+                return false;
+            }
+        }
+        if !self.include_tags.iter().all(|tag| task.has_tag(tag)) {
+            return false;
+        }
+        if self.exclude_tags.iter().any(|tag| task.has_tag(tag)) {
+            return false;
+        }
+        true
+    }
 }
 
 /// Delete the task with the given UUID. A no-op if the task does not exist.
