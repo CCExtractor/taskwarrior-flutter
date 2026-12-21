@@ -40,6 +40,7 @@ class AddTaskBottomSheet extends StatelessWidget {
       ),
       child: Form(
         key: homeController.formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
