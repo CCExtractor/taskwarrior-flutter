@@ -50,6 +50,7 @@ class AddTaskBottomSheet extends StatelessWidget {
                 children: [
                   TextButton(
                     onPressed: () {
+                      homeController.projectcontroller.clear();
                       Get.back();
                     },
                     child: Text(SentenceManager(
