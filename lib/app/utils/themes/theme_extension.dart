@@ -37,22 +37,23 @@ class TaskwarriorColorTheme extends ThemeExtension<TaskwarriorColorTheme>{
 		Color? secondaryTextColor,
 		Color? primaryDisabledTextColor,
 		Color? dividerColor,
+		Color? purpleShade,
 		Color? greyShade,
 		Color? dimCol,
 		IconData? icons,
 	}) {
 		return TaskwarriorColorTheme(
-			dialogBackgroundColor: dialogBackgroundColor ?? dialogBackgroundColor, 
-			primaryBackgroundColor: primaryBackgroundColor ?? primaryBackgroundColor, 
-			primaryDisabledTextColor: primaryDisabledTextColor ?? primaryDisabledTextColor, 
-			primaryTextColor: primaryTextColor ?? primaryTextColor, 
-			secondaryBackgroundColor: secondaryBackgroundColor ?? secondaryBackgroundColor, 
-			secondaryTextColor: secondaryTextColor ?? secondaryTextColor,
-			dividerColor: dividerColor ?? dividerColor,
-			purpleShade: purpleShade ?? purpleShade,
-			greyShade: greyShade ?? greyShade,
-			icons: icons ?? icons,
-			dimCol: dimCol ?? dimCol
+			dialogBackgroundColor: dialogBackgroundColor ?? this.dialogBackgroundColor,
+			primaryBackgroundColor: primaryBackgroundColor ?? this.primaryBackgroundColor,
+			primaryDisabledTextColor: primaryDisabledTextColor ?? this.primaryDisabledTextColor,
+			primaryTextColor: primaryTextColor ?? this.primaryTextColor,
+			secondaryBackgroundColor: secondaryBackgroundColor ?? this.secondaryBackgroundColor,
+			secondaryTextColor: secondaryTextColor ?? this.secondaryTextColor,
+			dividerColor: dividerColor ?? this.dividerColor,
+			purpleShade: purpleShade ?? this.purpleShade,
+			greyShade: greyShade ?? this.greyShade,
+			icons: icons ?? this.icons,
+			dimCol: dimCol ?? this.dimCol
 		);
 	}
 
