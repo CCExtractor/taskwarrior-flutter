@@ -42,5 +42,16 @@ void main() {
       expect(copy.secondaryTextColor, theme.secondaryTextColor);
       expect(copy.icons, theme.icons);
     });
+
+    test('overrides the purple shade and icon together', () {
+      final copy = theme.copyWith(
+        purpleShade: Colors.deepPurple,
+        icons: Icons.remove,
+      ) as TaskwarriorColorTheme;
+
+      expect(copy.purpleShade, Colors.deepPurple);
+      expect(copy.icons, Icons.remove);
+      expect(copy.greyShade, theme.greyShade);
+    });
   });
 }
