@@ -164,8 +164,6 @@ class SettingsController extends GetxController {
       return "error";
     }
 
-    // ... no hardcoded SAF path mapping; rely on guard and proper APIs if enabled in future
-
     try {
       await moveDirectoryRecurse(fromDirectory, toDirectory);
       return "success";
