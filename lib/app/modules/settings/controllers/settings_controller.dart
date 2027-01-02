@@ -19,6 +19,9 @@ import 'package:taskwarrior/app/utils/app_settings/app_settings.dart';
 import 'package:path/path.dart' as path;
 
 import 'package:taskwarrior/app/modules/splash/controllers/splash_controller.dart';
+import 'package:taskwarrior/app/utils/taskchampion/credentials_storage.dart';
+import 'package:taskwarrior/app/utils/taskserver/parse_taskrc.dart';
+import 'package:taskwarrior/app/models/storage.dart';
 import 'package:taskwarrior/app/utils/themes/theme_extension.dart';
 import 'package:taskwarrior/app/v3/db/task_database.dart';
 
@@ -224,9 +227,94 @@ class SettingsController extends GetxController {
   RxBool delaytask = false.obs;
   RxBool taskchampion = false.obs;
   RxBool isDarkModeOn = false.obs;
+  RxBool isSyncConfigured = false.obs;
+  RxString syncSetupHintKey = 'pleaseSetupTaskServer'.obs;
 
   void initDarkMode() {
     isDarkModeOn.value = AppSettings.isDarkMode;
+  }
+
+  static bool hasValidTaskServerConfig(String? taskrcContents) {
+    if (taskrcContents == null || taskrcContents.trim().isEmpty) {
+      return false;
+    }
+    try {
+      final parsed = parseTaskrc(taskrcContents);
+      final serverStr = parsed['taskd.server'];
+      final credentialsStr = parsed['taskd.credentials'];
+      return (serverStr != null && serverStr.trim().isNotEmpty) &&
+          (credentialsStr != null && credentialsStr.trim().isNotEmpty);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool hasValidTaskChampionConfig(
+      String? clientId, String? encryptionSecret) {
+    return clientId != null &&
+        clientId.trim().isNotEmpty &&
+        encryptionSecret != null &&
+        encryptionSecret.trim().isNotEmpty;
+  }
+
+  /// Checks if the current profile has a valid sync configuration (TaskServer or TaskChampion).
+  /// This is a static helper so it can be used from other controllers/widgets without needing
+  /// a SettingsController instance.
+  static Future<bool> isSyncConfiguredForCurrentProfile() async {
+    try {
+      final splashController = Get.find<SplashController>();
+      final mode = splashController.getMode(splashController.currentProfile.value);
+      final storage = splashController.getStorage(splashController.currentProfile.value);
+      return await isSyncConfiguredForMode(mode, storage);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> isSyncConfiguredForMode(
+      String mode,
+      Storage storage, {
+        Future<String?> Function()? getClientId,
+        Future<String?> Function()? getEncryptionSecret,
+      }) async {
+    if (mode == 'TW3' || mode == 'TW3C') {
+      try {
+        final clientId = await (getClientId ?? CredentialsStorage.getClientId)();
+        final encryptionSecret = await (getEncryptionSecret ?? CredentialsStorage.getEncryptionSecret)();
+        return hasValidTaskChampionConfig(clientId, encryptionSecret);
+      } catch (_) {
+        return false;
+      }
+    } else {
+      try {
+        final contents = storage.taskrc.readTaskrc();
+        return hasValidTaskServerConfig(contents);
+      } catch (_) {
+        return false;
+      }
+    }
+  }
+
+  static String hintKeyForMode(String? mode) {
+    return (mode == 'TW3' || mode == 'TW3C')
+        ? 'configureTaskchampion'
+        : 'pleaseSetupTaskServer';
+  }
+
+  static String getSyncSetupHintKey() {
+    try {
+      final splashController = Get.find<SplashController>();
+      final mode = splashController.getMode(splashController.currentProfile.value);
+      return hintKeyForMode(mode);
+    } catch (_) {
+      return 'pleaseSetupTaskServer';
+    }
+  }
+
+  Future<void> checkSyncConfiguration() async {
+    final configured = await isSyncConfiguredForCurrentProfile();
+    isSyncConfigured.value = configured;
+    syncSetupHintKey.value = getSyncSetupHintKey();
   }
 
   @override
@@ -239,6 +327,7 @@ class SettingsController extends GetxController {
     taskchampion.value = prefs.getBool('settings_taskc') ?? false;
     initDarkMode();
     baseDirectory.value = await getBaseDirectory();
+    await checkSyncConfiguration();
     super.onInit();
   }
 }

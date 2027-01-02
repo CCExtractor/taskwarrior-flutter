@@ -17,6 +17,7 @@ import 'package:taskwarrior/app/models/storage.dart';
 import 'package:taskwarrior/app/models/tag_meta_data.dart';
 import 'package:taskwarrior/app/modules/home/controllers/widget.controller.dart';
 import 'package:taskwarrior/app/modules/splash/controllers/splash_controller.dart';
+import 'package:taskwarrior/app/modules/settings/controllers/settings_controller.dart';
 import 'package:taskwarrior/app/services/deep_link_service.dart';
 import 'package:taskwarrior/app/services/tag_filter.dart';
 import 'package:taskwarrior/app/tour/filter_drawer_tour.dart';
@@ -609,6 +610,10 @@ class HomeController extends GetxController {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final bool syncEnabled = prefs.getBool('sync-onStart') ?? false;
     if (!syncEnabled) return;
+
+    final bool isConfigured =
+        await SettingsController.isSyncConfiguredForCurrentProfile();
+    if (!isConfigured) return;
 
     final String? clientId = await CredentialsStorage.getClientId();
     final String? encryptionSecret =
