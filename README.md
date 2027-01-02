@@ -75,7 +75,7 @@ This project brings that workflow to mobile and desktop: manage your tasks, filt
 ## Setup
 
 Full local setup instructions (FVM, the pinned Flutter SDK, Android/iOS,
-optional Rust, and which files not to touch) live in **[SETUP.md](SETUP.md)**.
+Rust, and which files not to touch) live in **[SETUP.md](SETUP.md)**.
 
 Quick start:
 
