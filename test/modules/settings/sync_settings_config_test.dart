@@ -180,6 +180,9 @@ void main() {
           taskrc.addTaskrc('taskd.server=example.com:53589\ntaskd.credentials=org/user/key\n');
           final storage = Storage(profileDir);
 
+          File('${profileDir.path}/.taskrc').writeAsBytesSync([0xFF, 0xFE]);
+          expect(() => storage.taskrc.readTaskrc(), throwsA(isA<FileSystemException>()));
+
           final result = await SettingsController.isSyncConfiguredForMode(
             'TW3C',
             storage,
@@ -250,7 +253,8 @@ void main() {
           taskrc.addTaskrc('taskd.server=example.com:53589\ntaskd.credentials=org/user/key\n');
           final storage = Storage(profileDir);
 
-          File('${profileDir.path}/.taskrc').deleteSync();
+          File('${profileDir.path}/.taskrc').writeAsBytesSync([0xFF, 0xFE]);
+          expect(() => storage.taskrc.readTaskrc(), throwsA(isA<FileSystemException>()));
 
           final result = await SettingsController.isSyncConfiguredForMode('TW2', storage);
           expect(result, false);
