@@ -19,6 +19,8 @@ import 'package:taskwarrior/app/utils/app_settings/app_settings.dart';
 import 'package:path/path.dart' as path;
 
 import 'package:taskwarrior/app/modules/splash/controllers/splash_controller.dart';
+import 'package:taskwarrior/app/utils/taskchampion/credentials_storage.dart';
+import 'package:taskwarrior/app/utils/taskserver/parse_taskrc.dart';
 import 'package:taskwarrior/app/utils/themes/theme_extension.dart';
 import 'package:taskwarrior/app/v3/db/task_database.dart';
 
@@ -54,7 +56,6 @@ class SettingsController extends GetxController {
       if (value != null) {
         isMovingDirectory.value = true;
         update();
-        // InheritedProfiles profilesWidget = ProfilesWidget.of(context);
         var profilesWidget = Get.find<SplashController>();
         Directory source = profilesWidget.baseDirectory();
         Directory destination = Directory(value);
@@ -133,22 +134,18 @@ class SettingsController extends GetxController {
     }
 
     Directory toDir = Directory(toDirectory);
-    // Ensure destination exists before checking contents
     await toDir.create(recursive: true);
     final length = await toDir.list().length;
     if (length > 0) {
       return "not-empty";
     }
 
-    // Preflight: on Android, check that we can actually write to the chosen directory
-    // to avoid crashing with Operation not permitted when a SAF tree URI was selected.
     try {
       final testFile = File(path.join(toDirectory, ".tw_write_test"));
       await toDir.create(recursive: true);
       await testFile.writeAsString("ok");
       await testFile.delete();
     } on FileSystemException catch (e) {
-      // Map common permission error to a friendly status
       if (e.osError?.errorCode == 1 ||
           (e.osError?.message
                   .toLowerCase()
@@ -178,31 +175,24 @@ class SettingsController extends GetxController {
     }
   }
 
-  // ... no hardcoded SAF path mapping; rely on guard and proper APIs if enabled in future
-
   Future<void> moveDirectoryRecurse(
       String fromDirectory, String toDirectory) async {
     Directory fromDir = Directory(fromDirectory);
     Directory toDir = Directory(toDirectory);
 
-    // Create the toDirectory if it doesn't exist
     await toDir.create(recursive: true);
 
-    // Loop through each file and directory and move it to the toDirectory
     await for (final entity in fromDir.list()) {
-      // Skip flutter runtime assets – they should not be moved
       final relativePath = path.relative(entity.path, from: fromDirectory);
       if (relativePath.split(path.separator).contains('flutter_assets')) {
         continue;
       }
       if (entity is File) {
-        // If it's a file, move it to the toDirectory
         File file = entity;
         String newPath = path.join(toDirectory, relativePath);
         await File(newPath).writeAsBytes(await file.readAsBytes());
         await file.delete();
       } else if (entity is Directory) {
-        // If it's a directory, create it in the toDirectory and recursively move its contents
         Directory dir = entity;
         String newPath = path.join(toDirectory, relativePath);
         Directory newDir = Directory(newPath);
@@ -224,9 +214,57 @@ class SettingsController extends GetxController {
   RxBool delaytask = false.obs;
   RxBool taskchampion = false.obs;
   RxBool isDarkModeOn = false.obs;
+  RxBool isSyncConfigured = false.obs;
 
   void initDarkMode() {
     isDarkModeOn.value = AppSettings.isDarkMode;
+  }
+
+  static bool hasValidTaskServerConfig(String? taskrcContents) {
+    if (taskrcContents == null || taskrcContents.trim().isEmpty) {
+      return false;
+    }
+    try {
+      final parsed = parseTaskrc(taskrcContents);
+      final serverStr = parsed['taskd.server'];
+      final credentialsStr = parsed['taskd.credentials'];
+      return (serverStr != null && serverStr.trim().isNotEmpty) &&
+          (credentialsStr != null && credentialsStr.trim().isNotEmpty);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool hasValidTaskChampionConfig(
+      String? clientId, String? encryptionSecret) {
+    return clientId != null &&
+        clientId.trim().isNotEmpty &&
+        encryptionSecret != null &&
+        encryptionSecret.trim().isNotEmpty;
+  }
+
+  Future<void> checkSyncConfiguration() async {
+    final splashController = Get.find<SplashController>();
+    final storage =
+        splashController.getStorage(splashController.currentProfile.value);
+    bool configured = false;
+
+    final contents = storage.taskrc.readTaskrc();
+    if (hasValidTaskServerConfig(contents)) {
+      configured = true;
+    }
+
+    if (!configured) {
+      try {
+        final clientId = await CredentialsStorage.getClientId();
+        final encryptionSecret = await CredentialsStorage.getEncryptionSecret();
+        if (hasValidTaskChampionConfig(clientId, encryptionSecret)) {
+          configured = true;
+        }
+      } catch (_) {}
+    }
+
+    isSyncConfigured.value = configured;
   }
 
   @override
@@ -239,6 +277,7 @@ class SettingsController extends GetxController {
     taskchampion.value = prefs.getBool('settings_taskc') ?? false;
     initDarkMode();
     baseDirectory.value = await getBaseDirectory();
+    await checkSyncConfiguration();
     super.onInit();
   }
 }

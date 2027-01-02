@@ -64,9 +64,26 @@ class SettingsPageBody extends StatelessWidget {
                 controller: controller,
               ),
             ),
+            Obx(() {
+              if (!controller.isSyncConfigured.value) {
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Text(
+                    sentences.pleaseSetupTaskServer,
+                    style: GoogleFonts.poppins(
+                      fontSize: TaskWarriorFonts.fontSizeSmall,
+                      color: tColors.primaryDisabledTextColor,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                );
+              }
+              return const SizedBox.shrink();
+            }),
           ]),
           const SizedBox(height: 20),
-          _sectionHeader(sentences.displaySettings, Icons.display_settings, tColors),
+          _sectionHeader(
+              sentences.displaySettings, Icons.display_settings, tColors),
           _card(tColors, [
             SettingsPageListTile(
               title: sentences.settingsPageHighlightTaskTitle,
@@ -93,7 +110,8 @@ class SettingsPageBody extends StatelessWidget {
             ),
           ]),
           const SizedBox(height: 20),
-          _sectionHeader(sentences.storageAndData, Icons.folder_outlined, tColors),
+          _sectionHeader(
+              sentences.storageAndData, Icons.folder_outlined, tColors),
           _card(tColors, [
             SettingsPageSelectDirectoryListTile(controller: controller),
           ]),
