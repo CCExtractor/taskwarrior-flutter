@@ -21,6 +21,7 @@ import 'package:path/path.dart' as path;
 import 'package:taskwarrior/app/modules/splash/controllers/splash_controller.dart';
 import 'package:taskwarrior/app/utils/taskchampion/credentials_storage.dart';
 import 'package:taskwarrior/app/utils/taskserver/parse_taskrc.dart';
+import 'package:taskwarrior/app/models/storage.dart';
 import 'package:taskwarrior/app/utils/themes/theme_extension.dart';
 import 'package:taskwarrior/app/v3/db/task_database.dart';
 
@@ -250,20 +251,36 @@ class SettingsController extends GetxController {
   static Future<bool> isSyncConfiguredForCurrentProfile() async {
     try {
       final splashController = Get.find<SplashController>();
-      final storage =
-          splashController.getStorage(splashController.currentProfile.value);
-      final contents = storage.taskrc.readTaskrc();
-      if (hasValidTaskServerConfig(contents)) {
-        return true;
-      }
+      final mode = splashController.getMode(splashController.currentProfile.value);
+      final storage = splashController.getStorage(splashController.currentProfile.value);
+      return await isSyncConfiguredForMode(mode, storage);
+    } catch (_) {
+      return false;
+    }
+  }
 
-      final clientId = await CredentialsStorage.getClientId();
-      final encryptionSecret = await CredentialsStorage.getEncryptionSecret();
-      if (hasValidTaskChampionConfig(clientId, encryptionSecret)) {
-        return true;
+  static Future<bool> isSyncConfiguredForMode(
+      String mode,
+      Storage storage, {
+        Future<String?> Function()? getClientId,
+        Future<String?> Function()? getEncryptionSecret,
+      }) async {
+    if (mode == 'TW3' || mode == 'TW3C') {
+      try {
+        final clientId = await (getClientId ?? CredentialsStorage.getClientId)();
+        final encryptionSecret = await (getEncryptionSecret ?? CredentialsStorage.getEncryptionSecret)();
+        return hasValidTaskChampionConfig(clientId, encryptionSecret);
+      } catch (_) {
+        return false;
       }
-    } catch (_) {}
-    return false;
+    } else {
+      try {
+        final contents = storage.taskrc.readTaskrc();
+        return hasValidTaskServerConfig(contents);
+      } catch (_) {
+        return false;
+      }
+    }
   }
 
   static String hintKeyForMode(String? mode) {

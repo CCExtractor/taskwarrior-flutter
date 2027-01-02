@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taskwarrior/app/modules/settings/controllers/settings_controller.dart';
 import 'package:taskwarrior/app/utils/taskfunctions/profiles.dart';
+import 'package:taskwarrior/app/utils/home_path/impl/taskrc.dart';
+import 'package:taskwarrior/app/models/storage.dart';
 
 void main() {
   group('SettingsController static helpers', () {
@@ -133,6 +135,160 @@ void main() {
 
       test('returns pleaseSetupTaskServer for empty string', () {
         expect(SettingsController.hintKeyForMode(''), 'pleaseSetupTaskServer');
+      });
+    });
+
+    group('isSyncConfiguredForMode - TW3/TW3C (TaskChampion mode)', () {
+      test('TW3C: missing TaskChampion credentials -> false even with valid .taskrc', () async {
+        final baseDir = Directory.systemTemp.createTempSync();
+        try {
+          final profileDir = Directory('${baseDir.path}/profiles/test');
+          await profileDir.create(recursive: true);
+          final taskrc = Taskrc(profileDir);
+          taskrc.addTaskrc('taskd.server=example.com:53589\ntaskd.credentials=org/user/key\n');
+          final storage = Storage(profileDir);
+
+          final result = await SettingsController.isSyncConfiguredForMode('TW3C', storage);
+          expect(result, false);
+        } finally {
+          baseDir.deleteSync(recursive: true);
+        }
+      });
+
+      test('TW3: missing TaskChampion credentials -> false even with valid .taskrc', () async {
+        final baseDir = Directory.systemTemp.createTempSync();
+        try {
+          final profileDir = Directory('${baseDir.path}/profiles/test');
+          await profileDir.create(recursive: true);
+          final taskrc = Taskrc(profileDir);
+          taskrc.addTaskrc('taskd.server=example.com:53589\ntaskd.credentials=org/user/key\n');
+          final storage = Storage(profileDir);
+
+          final result = await SettingsController.isSyncConfiguredForMode('TW3', storage);
+          expect(result, false);
+        } finally {
+          baseDir.deleteSync(recursive: true);
+        }
+      });
+
+      test('TW3C: valid mocked credentials -> true even when readTaskrc throws', () async {
+        final baseDir = Directory.systemTemp.createTempSync();
+        try {
+          final profileDir = Directory('${baseDir.path}/profiles/test');
+          await profileDir.create(recursive: true);
+          final taskrc = Taskrc(profileDir);
+          taskrc.addTaskrc('taskd.server=example.com:53589\ntaskd.credentials=org/user/key\n');
+          final storage = Storage(profileDir);
+
+          final result = await SettingsController.isSyncConfiguredForMode(
+            'TW3C',
+            storage,
+            getClientId: () async => 'mock-client-id',
+            getEncryptionSecret: () async => 'mock-secret',
+          );
+          expect(result, true);
+        } finally {
+          baseDir.deleteSync(recursive: true);
+        }
+      });
+    });
+
+    group('isSyncConfiguredForMode - TW2 (TaskServer mode)', () {
+      test('TW2: valid .taskrc -> true', () async {
+        final baseDir = Directory.systemTemp.createTempSync();
+        try {
+          final profileDir = Directory('${baseDir.path}/profiles/test');
+          await profileDir.create(recursive: true);
+          final taskrc = Taskrc(profileDir);
+          taskrc.addTaskrc('taskd.server=example.com:53589\ntaskd.credentials=org/user/key\n');
+          final storage = Storage(profileDir);
+
+          final result = await SettingsController.isSyncConfiguredForMode('TW2', storage);
+          expect(result, true);
+        } finally {
+          baseDir.deleteSync(recursive: true);
+        }
+      });
+
+      test('TW2: missing/empty .taskrc -> false', () async {
+        final baseDir = Directory.systemTemp.createTempSync();
+        try {
+          final profileDir = Directory('${baseDir.path}/profiles/test');
+          await profileDir.create(recursive: true);
+          Taskrc(profileDir);
+          final storage = Storage(profileDir);
+
+          final result = await SettingsController.isSyncConfiguredForMode('TW2', storage);
+          expect(result, false);
+        } finally {
+          baseDir.deleteSync(recursive: true);
+        }
+      });
+
+      test('TW2: .taskrc with empty taskd keys -> false', () async {
+        final baseDir = Directory.systemTemp.createTempSync();
+        try {
+          final profileDir = Directory('${baseDir.path}/profiles/test');
+          await profileDir.create(recursive: true);
+          final taskrc = Taskrc(profileDir);
+          taskrc.addTaskrc('taskd.server=\ntaskd.credentials=\n');
+          final storage = Storage(profileDir);
+
+          final result = await SettingsController.isSyncConfiguredForMode('TW2', storage);
+          expect(result, false);
+        } finally {
+          baseDir.deleteSync(recursive: true);
+        }
+      });
+
+      test('TW2: readTaskrc throws -> false', () async {
+        final baseDir = Directory.systemTemp.createTempSync();
+        try {
+          final profileDir = Directory('${baseDir.path}/profiles/test');
+          await profileDir.create(recursive: true);
+          final taskrc = Taskrc(profileDir);
+          taskrc.addTaskrc('taskd.server=example.com:53589\ntaskd.credentials=org/user/key\n');
+          final storage = Storage(profileDir);
+
+          File('${profileDir.path}/.taskrc').deleteSync();
+
+          final result = await SettingsController.isSyncConfiguredForMode('TW2', storage);
+          expect(result, false);
+        } finally {
+          baseDir.deleteSync(recursive: true);
+        }
+      });
+    });
+
+    group('isSyncConfiguredForMode - default/unknown mode falls back to TW2', () {
+      test('UNKNOWN mode: valid .taskrc -> true', () async {
+        final baseDir = Directory.systemTemp.createTempSync();
+        try {
+          final profileDir = Directory('${baseDir.path}/profiles/test');
+          await profileDir.create(recursive: true);
+          final taskrc = Taskrc(profileDir);
+          taskrc.addTaskrc('taskd.server=example.com:53589\ntaskd.credentials=org/user/key\n');
+          final storage = Storage(profileDir);
+
+          final result = await SettingsController.isSyncConfiguredForMode('UNKNOWN', storage);
+          expect(result, true);
+        } finally {
+          baseDir.deleteSync(recursive: true);
+        }
+      });
+
+      test('UNKNOWN mode: missing .taskrc -> false', () async {
+        final baseDir = Directory.systemTemp.createTempSync();
+        try {
+          final profileDir = Directory('${baseDir.path}/profiles/test');
+          await profileDir.create(recursive: true);
+          final storage = Storage(profileDir);
+
+          final result = await SettingsController.isSyncConfiguredForMode('UNKNOWN', storage);
+          expect(result, false);
+        } finally {
+          baseDir.deleteSync(recursive: true);
+        }
       });
     });
   });
