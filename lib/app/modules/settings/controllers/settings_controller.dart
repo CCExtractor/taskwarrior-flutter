@@ -57,6 +57,7 @@ class SettingsController extends GetxController {
       if (value != null) {
         isMovingDirectory.value = true;
         update();
+        // InheritedProfiles profilesWidget = ProfilesWidget.of(context);
         var profilesWidget = Get.find<SplashController>();
         Directory source = profilesWidget.baseDirectory();
         Directory destination = Directory(value);
@@ -135,18 +136,22 @@ class SettingsController extends GetxController {
     }
 
     Directory toDir = Directory(toDirectory);
+    // Ensure destination exists before checking contents
     await toDir.create(recursive: true);
     final length = await toDir.list().length;
     if (length > 0) {
       return "not-empty";
     }
 
+    // Preflight: on Android, check that we can actually write to the chosen directory
+    // to avoid crashing with Operation not permitted when a SAF tree URI was selected.
     try {
       final testFile = File(path.join(toDirectory, ".tw_write_test"));
       await toDir.create(recursive: true);
       await testFile.writeAsString("ok");
       await testFile.delete();
     } on FileSystemException catch (e) {
+      // Map common permission error to a friendly status
       if (e.osError?.errorCode == 1 ||
           (e.osError?.message
                   .toLowerCase()
@@ -158,6 +163,8 @@ class SettingsController extends GetxController {
     } catch (_) {
       return "error";
     }
+
+    // ... no hardcoded SAF path mapping; rely on guard and proper APIs if enabled in future
 
     try {
       await moveDirectoryRecurse(fromDirectory, toDirectory);
@@ -176,24 +183,31 @@ class SettingsController extends GetxController {
     }
   }
 
+  // ... no hardcoded SAF path mapping; rely on guard and proper APIs if enabled in future
+
   Future<void> moveDirectoryRecurse(
       String fromDirectory, String toDirectory) async {
     Directory fromDir = Directory(fromDirectory);
     Directory toDir = Directory(toDirectory);
 
+    // Create the toDirectory if it doesn't exist
     await toDir.create(recursive: true);
 
+    // Loop through each file and directory and move it to the toDirectory
     await for (final entity in fromDir.list()) {
+      // Skip flutter runtime assets – they should not be moved
       final relativePath = path.relative(entity.path, from: fromDirectory);
       if (relativePath.split(path.separator).contains('flutter_assets')) {
         continue;
       }
       if (entity is File) {
+        // If it's a file, move it to the toDirectory
         File file = entity;
         String newPath = path.join(toDirectory, relativePath);
         await File(newPath).writeAsBytes(await file.readAsBytes());
         await file.delete();
       } else if (entity is Directory) {
+        // If it's a directory, create it in the toDirectory and recursively move its contents
         Directory dir = entity;
         String newPath = path.join(toDirectory, relativePath);
         Directory newDir = Directory(newPath);
