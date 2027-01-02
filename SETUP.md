@@ -4,10 +4,10 @@ This guide walks you through running **taskwarrior-flutter** on your machine.
 
 The project is a Flutter app that talks to a Rust native library
 (`tc_helper`, built with [`flutter_rust_bridge`](https://cjycode.com/flutter_rust_bridge/))
-for TaskChampion storage and sync. You do **not** need Rust to run the app:
-prebuilt native libraries are committed to the repo, and the build hooks that
-would rebuild them are deliberately non-fatal. Rust is only needed if you want
-to change the native code yourself (see [Working with Rust](#working-with-rust-optional)).
+for TaskChampion storage and sync. You **need** Rust to run the app: the native
+libraries are not committed to the repo, they are built on your machine the first
+time you run the app. Without Rust the build still succeeds, but the app opens to
+a black screen (see [Working with Rust](#5-working-with-rust)).
 
 ---
 
@@ -21,7 +21,7 @@ to change the native code yourself (see [Working with Rust](#working-with-rust-o
 | Java JDK | **17** (required by the Android Gradle plugin). On Apple Silicon use the **arm64/aarch64** build, not an x86_64 one |
 | Android Studio | Android SDK plus an emulator or a physical device |
 | Xcode | iOS / macOS builds (full Xcode, not just Command Line Tools) |
-| Rust (optional) | Only for rebuilding the native `libtc_helper`; see below |
+| Rust | Required to build the native `libtc_helper`. Android also needs `cargo-ndk` and NDK **30.0.16248370**; see [Section 5](#5-working-with-rust) |
 
 > **Do not install a global Flutter version and use it directly.** This repo
 > pins Flutter **3.44.9** in `.fvmrc`. Building with a different SDK is the
@@ -78,6 +78,9 @@ fvm flutter pub get
 
 ## 4. Run the app
 
+> **Install the Rust toolchain first** (see [Toolchain](#toolchain)). The first
+> build takes longer because it compiles the native library.
+
 The app ships two Android **flavors**:
 
 | Flavor | Application ID | Purpose |
@@ -110,10 +113,10 @@ settings. The tracked `.vscode/launch.json` is the important part.)
 
 ---
 
-## 5. Working with Rust (optional)
+## 5. Working with Rust
 
-You only need this section if you are **changing the native code** under
-`rust/`. For ordinary Dart/Flutter work you can skip it entirely.
+Everyone needs the [toolchain](#toolchain) below to run the app. The rest of this
+section is only for **changing the native code** under `rust/`.
 
 ### How the native library is provided
 
@@ -121,18 +124,18 @@ You only need this section if you are **changing the native code** under
   On every build it looks for `cargo` and `cargo-ndk`:
   - If found, it cross-compiles `rust/` into
     `android/app/src/main/jniLibs/<abi>/libtc_helper.so`.
-  - If **not** found, it prints a notice and falls back to the committed
-    `.so` files in `android/app/src/main/jniLibs/`.
+  - If **not** found, it prints a notice and skips this step. If you have not
+    built the library before, the app is packaged without it and cannot start.
 - **iOS / macOS**: a CocoaPods `script_phase` (see `ios/Podfile` and
   `macos/Podfile`) calls `scripts/build_tc_helper_apple.sh`. It rebuilds the
   library when the toolchain exists and silently keeps the existing binary
   otherwise. On macOS it writes `rust/target/release/libtc_helper.dylib`; on
   iOS it rebuilds `ios/tc_helper.xcframework`.
 
-Both hooks are **non-fatal by design**, so a contributor without Rust can still
-build and run.
+Both hooks are **non-fatal by design**, so a missing toolchain does not fail the
+build. A successful build does not mean the native library is included.
 
-### Toolchain (only if you want to rebuild)
+### Toolchain
 
 ```bash
 # Rust toolchain
@@ -141,9 +144,9 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 # cargo-ndk (for Android cross-compilation)
 cargo install cargo-ndk --version '^4' --locked
 
-# Android NDK. Must match CI: 26.1.10909125
-sdkmanager "ndk;26.1.10909125"
-export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.1.10909125"
+# Android NDK. Must match CI: 30.0.16248370
+sdkmanager "ndk;30.0.16248370"
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
 
 # Rust targets used by the project
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
@@ -274,10 +277,10 @@ API changed, the binding regeneration from Section 5.
 | Android build fails with a Java/AGP error | Make sure JDK **17** is active (`java -version`) |
 | `Bad CPU type in executable` pointing at `.../bin/java` | You have an x86_64 JDK on an Apple Silicon Mac. Install an arm64 JDK 17 (e.g. `brew install --cask temurin@17`) and point Flutter at it: `fvm flutter config --jdk-dir="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"` |
 | `--flavor` missing error | Pass `--flavor production` or `--flavor nightly` |
-| App crashes immediately in `RustLib.init()` | The native library wasn't packaged. Rebuild it (Section 5) or run `scripts/verify_apk_native_libs.sh` against the APK |
-| `cargo`/`cargo-ndk not found` notice during build | Expected without Rust; the committed `.so` is used. Install the toolchain only if you need to rebuild |
+| App opens to a black screen, or crashes immediately in `RustLib.init()` | The native library wasn't packaged. Install the Rust toolchain (Section 5) and run the app again, or run `scripts/verify_apk_native_libs.sh` against the APK |
+| `cargo`/`cargo-ndk not found` notice during build | The native library was not built. Install the toolchain (Section 5), then run the app again |
 | `flutter_rust_bridge_codegen` version mismatch | Install exactly `2.11.1` |
-| `[CXX1101] NDK ... did not have a source.properties file` | A partial/failed NDK download. Delete the folder under `$ANDROID_HOME/ndk/<version>` and reinstall it with `sdkmanager "ndk;26.1.10909125"`. If you are not building Rust, removing the broken folder lets the build fall back to the committed native libraries |
+| `[CXX1101] NDK ... did not have a source.properties file` | A partial/failed NDK download. Delete the folder under `$ANDROID_HOME/ndk/<version>` and reinstall it with `sdkmanager "ndk;30.0.16248370"`. |
 | iOS build can't find `tc_helper.xcframework` | Full Xcode required; open it once and run `xcodebuild -runFirstLaunch` |
 
 ---

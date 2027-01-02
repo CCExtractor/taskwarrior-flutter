@@ -8,7 +8,7 @@ our [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Setup
 
 Get the app building and running locally first. Full instructions (FVM, the
-pinned Flutter SDK, Android/iOS, optional Rust, and files you should not edit)
+pinned Flutter SDK, Android/iOS, Rust, and files you should not edit)
 are in **[SETUP.md](SETUP.md)**.
 
 If you get stuck or need help, ask on the
