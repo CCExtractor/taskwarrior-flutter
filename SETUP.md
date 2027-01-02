@@ -6,8 +6,8 @@ The project is a Flutter app that talks to a Rust native library
 (`tc_helper`, built with [`flutter_rust_bridge`](https://cjycode.com/flutter_rust_bridge/))
 for TaskChampion storage and sync. You **need** Rust to run the app: the native
 libraries are not committed to the repo, they are built on your machine the first
-time you run the app. Without Rust the build still succeeds, but the app opens to
-a black screen (see [Working with Rust](#5-working-with-rust)).
+time you run the app. On Android, the build succeeds without Rust, but the app
+opens to a black screen (see [Working with Rust](#5-working-with-rust)).
 
 ---
 
@@ -132,14 +132,17 @@ section is only for **changing the native code** under `rust/`.
   otherwise. On macOS it writes `rust/target/release/libtc_helper.dylib`; on
   iOS it rebuilds `ios/tc_helper.xcframework`.
 
-Both hooks are **non-fatal by design**, so a missing toolchain does not fail the
-build. A successful build does not mean the native library is included.
+On Android the hook is **non-fatal by design**: a missing toolchain does not fail
+the build, but the app cannot start without the native library.
 
 ### Toolchain
 
 ```bash
 # Rust toolchain
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+
+# Load cargo into the current shell (or open a new terminal)
+. "$HOME/.cargo/env"
 
 # cargo-ndk (for Android cross-compilation)
 cargo install cargo-ndk --version '^4' --locked
