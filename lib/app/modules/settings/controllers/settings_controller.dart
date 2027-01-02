@@ -215,6 +215,7 @@ class SettingsController extends GetxController {
   RxBool taskchampion = false.obs;
   RxBool isDarkModeOn = false.obs;
   RxBool isSyncConfigured = false.obs;
+  RxString syncSetupHintKey = 'pleaseSetupTaskServer'.obs;
 
   void initDarkMode() {
     isDarkModeOn.value = AppSettings.isDarkMode;
@@ -243,28 +244,48 @@ class SettingsController extends GetxController {
         encryptionSecret.trim().isNotEmpty;
   }
 
+  /// Checks if the current profile has a valid sync configuration (TaskServer or TaskChampion).
+  /// This is a static helper so it can be used from other controllers/widgets without needing
+  /// a SettingsController instance.
+  static Future<bool> isSyncConfiguredForCurrentProfile() async {
+    try {
+      final splashController = Get.find<SplashController>();
+      final storage =
+          splashController.getStorage(splashController.currentProfile.value);
+      final contents = storage.taskrc.readTaskrc();
+      if (hasValidTaskServerConfig(contents)) {
+        return true;
+      }
+
+      final clientId = await CredentialsStorage.getClientId();
+      final encryptionSecret = await CredentialsStorage.getEncryptionSecret();
+      if (hasValidTaskChampionConfig(clientId, encryptionSecret)) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  static String hintKeyForMode(String? mode) {
+    return (mode == 'TW3' || mode == 'TW3C')
+        ? 'configureTaskchampion'
+        : 'pleaseSetupTaskServer';
+  }
+
+  static String getSyncSetupHintKey() {
+    try {
+      final splashController = Get.find<SplashController>();
+      final mode = splashController.getMode(splashController.currentProfile.value);
+      return hintKeyForMode(mode);
+    } catch (_) {
+      return 'pleaseSetupTaskServer';
+    }
+  }
+
   Future<void> checkSyncConfiguration() async {
-    final splashController = Get.find<SplashController>();
-    final storage =
-        splashController.getStorage(splashController.currentProfile.value);
-    bool configured = false;
-
-    final contents = storage.taskrc.readTaskrc();
-    if (hasValidTaskServerConfig(contents)) {
-      configured = true;
-    }
-
-    if (!configured) {
-      try {
-        final clientId = await CredentialsStorage.getClientId();
-        final encryptionSecret = await CredentialsStorage.getEncryptionSecret();
-        if (hasValidTaskChampionConfig(clientId, encryptionSecret)) {
-          configured = true;
-        }
-      } catch (_) {}
-    }
-
+    final configured = await isSyncConfiguredForCurrentProfile();
     isSyncConfigured.value = configured;
+    syncSetupHintKey.value = getSyncSetupHintKey();
   }
 
   @override

@@ -109,6 +109,32 @@ void main() {
             true);
       });
     });
+
+    group('hintKeyForMode', () {
+      test('returns pleaseSetupTaskServer for TW2', () {
+        expect(SettingsController.hintKeyForMode('TW2'), 'pleaseSetupTaskServer');
+      });
+
+      test('returns configureTaskchampion for TW3', () {
+        expect(SettingsController.hintKeyForMode('TW3'), 'configureTaskchampion');
+      });
+
+      test('returns configureTaskchampion for TW3C', () {
+        expect(SettingsController.hintKeyForMode('TW3C'), 'configureTaskchampion');
+      });
+
+      test('returns pleaseSetupTaskServer for null', () {
+        expect(SettingsController.hintKeyForMode(null), 'pleaseSetupTaskServer');
+      });
+
+      test('returns pleaseSetupTaskServer for unknown mode', () {
+        expect(SettingsController.hintKeyForMode('UNKNOWN'), 'pleaseSetupTaskServer');
+      });
+
+      test('returns pleaseSetupTaskServer for empty string', () {
+        expect(SettingsController.hintKeyForMode(''), 'pleaseSetupTaskServer');
+      });
+    });
   });
 
   group('Sync Configuration - Profile-based checks', () {

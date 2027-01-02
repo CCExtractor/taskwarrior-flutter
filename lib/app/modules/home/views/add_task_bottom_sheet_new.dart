@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taskwarrior/app/models/json/task.dart';
 import 'package:taskwarrior/app/modules/home/controllers/home_controller.dart';
+import 'package:taskwarrior/app/modules/settings/controllers/settings_controller.dart';
 import 'package:taskwarrior/app/modules/home/controllers/widget.controller.dart';
 import 'package:taskwarrior/app/utils/add_task_dialogue/date_picker_input.dart';
 import 'package:taskwarrior/app/utils/add_task_dialogue/tags_input.dart';
@@ -440,12 +441,12 @@ class AddTaskBottomSheet extends StatelessWidget {
             duration: const Duration(seconds: 2)));
 
         final SharedPreferences prefs = await SharedPreferences.getInstance();
-        bool? value;
-        value = prefs.getBool('sync-OnTaskCreate') ?? false;
+        final bool syncOnCreate = prefs.getBool('sync-OnTaskCreate') ?? false;
         // late InheritedStorage storageWidget;
         // storageWidget = StorageWidget.of(context);
         var storageWidget = Get.find<HomeController>();
-        if (value) {
+        if (syncOnCreate &&
+            await SettingsController.isSyncConfiguredForCurrentProfile()) {
           storageWidget.synchronize(context, true);
         }
         if (Platform.isAndroid || Platform.isIOS) {
@@ -545,12 +546,12 @@ class AddTaskBottomSheet extends StatelessWidget {
             duration: const Duration(seconds: 2)));
 
         final SharedPreferences prefs = await SharedPreferences.getInstance();
-        bool? value;
-        value = prefs.getBool('sync-OnTaskCreate') ?? false;
+        final bool syncOnCreate = prefs.getBool('sync-OnTaskCreate') ?? false;
         // late InheritedStorage storageWidget;
         // storageWidget = StorageWidget.of(context);
         var storageWidget = Get.find<HomeController>();
-        if (value) {
+        if (syncOnCreate &&
+            await SettingsController.isSyncConfiguredForCurrentProfile()) {
           storageWidget.refreshReplicaTasks();
         }
         await storageWidget.refreshReplicaTaskList();
